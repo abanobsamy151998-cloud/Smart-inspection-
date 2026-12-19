@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Inspection AI</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+    background: #050b16;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(20,184,166,0.15), transparent),
+      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(6,182,212,0.08), transparent);
+    color: #e2e8f0;
+    min-height: 100vh;
+    font-size: 14px;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap');
+
+  .card { background: rgba(10,22,40,0.7); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 20px; backdrop-filter: blur(12px); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.15s; font-family: inherit; }
+  .btn-primary { background: linear-gradient(135deg, #14b8a6, #06b6d4); color: #050b16; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-ghost { background: transparent; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
+  .btn-ghost:hover { background: rgba(255,255,255,0.05); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .input { width: 100%; padding: 10px 14px; border-radius: 10px; background: rgba(5,11,22,0.6); border: 1px solid rgba(255,255,255,0.1); color: #e2e8f0; font-family: inherit; font-size: 14px; }
+  .input:focus { outline: none; border-color: rgba(20,184,166,0.6); box-shadow: 0 0 0 3px rgba(20,184,166,0.15); }
+  .label { display: block; margin-bottom: 6px; font-size: 12px; color: #94a3b8; font-weight: 500; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-teal { background: rgba(20,184,166,0.15); color: #5eead4; }
+  .badge-red { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .badge-amber { background: rgba(245,158,11,0.15); color: #fcd34d; }
+  .badge-gray { background: rgba(148,163,184,0.15); color: #cbd5e1; }
+
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: fixed; bottom: 0; left: 0; right: 0; top: auto; width: auto; flex-direction: row; z-index: 100; padding: 8px; }
+    .sidebar-header, .sidebar-footer { display: none; }
+    .sidebar nav { display: flex; gap: 4px; flex: 1; }
+    .sidebar nav button { flex: 1; padding: 12px 4px; font-size: 11px; }
+    .sidebar nav button .nav-en { display: none; }
+    main { padding-bottom: 80px; }
+  }
+  .sidebar { background: rgba(10,22,40,0.85); border-left: 1px solid rgba(255,255,255,0.1); padding: 20px 12px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .sidebar-header { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+  .logo { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #14b8a6, #06b6d4); display: grid; place-items: center; color: #050b16; font-weight: 700; font-size: 18px; }
+  .sidebar nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .sidebar nav button { text-align: right; padding: 10px 12px; border-radius: 10px; border: none; background: transparent; color: #94a3b8; font-family: inherit; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; transition: all 0.15s; }
+  .sidebar nav button:hover { background: rgba(255,255,255,0.05); color: #e2e8f0; }
+  .sidebar nav button.active { background: rgba(20,184,166,0.15); color: #5eead4; }
+  .sidebar nav button .nav-en { font-size: 10px; color: #475569; }
+  .sidebar-footer { padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 12px; }
+  .sidebar-footer .user-name { font-size: 12px; color: #94a3b8; padding: 0 8px 8px; }
+  main { padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+  h1 { font-size: 24px; font-weight: 700; color: white; margin-bottom: 4px; }
+  .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; gap: 16px; }
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .stat-card { display: flex; justify-content: space-between; align-items: flex-start; }
+  .stat-label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+  .stat-value { font-size: 26px; font-weight: 700; color: white; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: right; padding: 10px 12px; color: #64748b; font-weight: 500; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 12px; }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  .empty { text-align: center; color: #64748b; padding: 40px; font-size: 13px; }
+  .chat-msg { padding: 12px 16px; border-radius: 12px; max-width: 85%; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+  .chat-user { background: rgba(20,184,166,0.15); color: #99f6e4; margin-right: auto; }
+  .chat-ai { background: rgba(255,255,255,0.05); color: #e2e8f0; margin-left: auto; }
+  .chat-box { height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: rgba(5,11,22,0.4); border-radius: 12px; margin-bottom: 12px; }
+  .loading { text-align: center; color: #94a3b8; padding: 40px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: grid; place-items: center; z-index: 1000; padding: 16px; }
+  .modal { background: #0a1628; border: 1px solid rgba(255,255,255,0.15); border-radius: 16px; padding: 24px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { font-size: 18px; margin-bottom: 16px; color: white; }
+  .form-row { margin-bottom: 14px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 16px; overflow-x: auto; }
+  .tabs button { padding: 10px 16px; background: transparent; border: none; color: #94a3b8; cursor: pointer; font-family: inherit; font-size: 13px; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabs button.active { color: #5eead4; border-bottom-color: #14b8a6; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+import { h, render } from 'https://esm.sh/preact@10.19.3';
+import { useState, useEffect, useRef } from 'https://esm.sh/preact@10.19.3/hooks';
+import htm from 'https://esm.sh/htm@3.1.1';
+const html = htm.bind(h);
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts
+  });
+  if (res.status === 401 && !path.includes('/auth/')) {
+    location.hash = '#/login';
+    throw new Error('Unauthorized');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function Login({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try {
+      const r = await api('/auth/login', {
+        method: 'POST', body: JSON.stringify({ email, password })
+      });
+      onLogin(r.user);
+    } catch (e) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+
+  return html`
+    <div style="display:grid;place-items:center;min-height:100vh;padding:16px">
+      <form onSubmit=${submit} class="card" style="width:100%;max-width:380px">
+        <div style="text-align:center;margin-bottom:24px">
+          <div class="logo" style="margin:0 auto 12px;width:56px;height:56px;font-size:24px">S</div>
+          <h1 style="font-size:20px;margin-bottom:4px">Smart Inspection AI</h1>
+          <div class="subtitle" style="margin:0">منصة التفتيش التنظيمي</div>
+        </div>
+        <div class="form-row">
+          <label class="label">البريد الإلكتروني</label>
+          <input class="input" type="email" value=${email} onInput=${e => setEmail(e.target.value)} required />
+        </div>
+        <div class="form-row">
+          <label class="label">كلمة المرور</label>
+          <input class="input" type="password" value=${password} onInput=${e => setPassword(e.target.value)} required />
+        </div>
+        ${err && html`<div style="background:rgba(239,68,68,0.1);color:#fca5a5;padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:12px">${err}</div>`}
+        <button class="btn btn-primary" style="width:100%" disabled=${busy}>
+          ${busy ? '...' : 'دخول'}
+        </button>
+        <div style="font-size:11px;color:#64748b;text-align:center;margin-top:12px">
+          admin@local / change-me-now — غيّر كلمة المرور بعد أول دخول
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+function Dashboard() {
+  const [data, setData] = useState(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    api('/dashboard').then(setData).catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    if (!data || !chartRef.current) return;
+    const ctx = chartRef.current.getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: data.timeline.map(t => t.month),
+        datasets: [{
+          label: 'عدد الزيارات',
+          data: data.timeline.map(t => t.visits),
+          borderColor: '#14b8a6',
+          backgroundColor: 'rgba(20,184,166,0.15)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#cbd5e1' } } },
+        scales: {
+          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+          y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+      }
+    });
+  }, [data]);
+
+  if (!data) return html`<div class="loading">جارٍ التحميل...</div>`;
+
+  return html`
+    <div>
+      <h1>لوحة التحكم</h1>
+      <p class="subtitle">نظرة عامة على المحفظة التفتيشية</p>
+      <div class="grid grid-4" style="margin-bottom:20px">
+        ${[
+          ['إجمالي المصانع', data.totals.total, 'teal'],
+          ['مصانع نشطة', data.totals.active, 'teal'],
+          ['تراخيص تنتهي قريباً', data.totals.expiring, 'amber'],
+          ['ملاحظات مفتوحة', data.findings.open_findings, 'red'],
+        ].map(([label, val, color]) => html`
+          <div class="card stat-card">
+            <div>
+              <div class="stat-label">${label}</div>
+              <div class="stat-value">${val}</div>
+            </div>
+          </div>
+        `)}
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h3 style="font-size:14px;margin-bottom:16px;color:white">نشاط التفتيش (آخر 12 شهراً)</h3>
+          <div style="height:240px"><canvas ref=${chartRef}></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:14px;margin-bottom:16px;color:white">مؤشرات أخرى</h3>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            ${[
+              ['ملاحظات حرجة', data.findings.critical_findings],
+              ['ملاحظات مغلقة', data.findings.closed_findings],
+              ['CAPA معلقة', data.capa.pending_capa],
+            ].map(([k, v]) => html`
+              <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.05)">
+                <span style="color:#94a3b8">${k}</span>
+                <span style="font-weight:600;color:white">${v}</span>
+              </div>
+            `)}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function Factories() {
+  const [list, setList] = useState([]);
+  const [search, setSearch] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const r = await api('/factories?search=' + encodeURIComponent(search));
+      setList(r.factories);
+    } finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, [search]);
+
+  const openDetail = async (id) => {
+    const r = await api('/factories/' + id);
+    setSelected(r);
+  };
+
+  if (selected) return html`<${FactoryDetail} data=${selected} onBack=${() => setSelected(null)} />`;
+
+  return html`
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h1>المصانع</h1>
+        <button class="btn btn-primary" onClick=${() => setShowForm(true)}>+ إضافة مصنع</button>
+      </div>
+      <div style="margin-bottom:16px">
+        <input class="input" placeholder="بحث بالاسم أو الترخيص..." value=${search}
+          onInput=${e => setSearch(e.target.value)} />
+      </div>
+      ${loading ? html`<div class="loading">...</div>` : list.length === 0 ? html`
+        <div class="card empty">لا توجد مصانع. أضف أول مصنع.</div>
+      ` : html`
+        <div class="card" style="padding:0;overflow:hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>المحافظة</th>
+                <th>رقم الترخيص</th>
+                <th>انتهاء الترخيص</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(f => html`
+                <tr onClick=${() => openDetail(f.id)} style="cursor:pointer">
+                  <td style="font-weight:500;color:white">${f.name_ar}</td>
+                  <td>${f.governorate || '—'}</td>
+                  <td>${f.license_number || '—'}</td>
+                  <td>${f.license_expiry_date || '—'}</td>
+                  <td>
+                    <span class="badge ${f.regulatory_status === 'active' ? 'badge-teal' : f.regulatory_status === 'suspended' ? 'badge-red' : 'badge-amber'}">
+                      ${f.regulatory_status}
+                    </span>
+                  </td>
+                </tr>
+              `)}
+            </tbody>
+          </table>
+        </div>
+      `}
+      ${showForm && html`<${FactoryForm} onClose=${() => { setShowForm(false); load(); }} />`}
+    </div>
+  `;
+}
+
+function FactoryForm({ onClose }) {
+  const [d, setD] = useState({ nameAr: '', nameEn: '', governorate: '', licenseNumber: '', licenseExpiryDate: '', phone: '', address: '', activity: '', notes: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try {
+      await api('/factories', { method: 'POST', body: JSON.stringify(d) });
+      onClose();
+    } catch (e) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const f = (k) => (e) => setD({ ...d, [k]: e.target.value });
+
+  return html`
+    <div class="modal-bg" onClick=${e => e.target === e.currentTarget && onClose()}>
+      <form class="modal" onSubmit=${save}>
+        <h2>مصنع جديد</h2>
+        <div class="form-row">
+          <label class="label">الاسم العربي *</label>
+          <input class="input" value=${d.nameAr} onInput=${f('nameAr')} required />
+        </div>
+        <div class="form-row">
+          <label class="label">الاسم الإنجليزي</label>
+          <input class="input" value=${d.nameEn} onInput=${f('nameEn')} />
+        </div>
+        <div class="form-row">
+          <label class="label">المحافظة</label>
+          <input class="input" value=${d.governorate} onInput=${f('governorate')} />
+        </div>
+        <div class="form-row">
+          <label class="label">رقم الترخيص</label>
+          <input class="input" value=${d.licenseNumber} onInput=${f('licenseNumber')} />
+        </div>
+        <div class="form-row">
+          <label class="label">تاريخ انتهاء الترخيص</label>
+          <input class="input" type="date" value=${d.licenseExpiryDate} onInput=${f('licenseExpiryDate')} />
+        </div>
+        <div class="form-row">
+          <label class="label">الهاتف</label>
+          <input class="input" value=${d.phone} onInput=${f('phone')} />
+        </div>
+        <div class="form-row">
+          <label class="label">العنوان</label>
+          <input class="input" value=${d.address} onInput=${f('address')} />
+        </div>
+        <div class="form-row">
+          <label class="label">النشاط</label>
+          <input class="input" value=${d.activity} onInput=${f('activity')} />
+        </div>
+        <div class="form-row">
+          <label class="label">ملاحظات</label>
+          <input class="input" value=${d.notes} onInput=${f('notes')} />
+        </div>
+        ${err && html`<div style="background:rgba(239,68,68,0.1);color:#fca5a5;padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:12px">${err}</div>`}
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+          <button type="button" class="btn btn-ghost" onClick=${onClose}>إلغاء</button>
+          <button type="submit" class="btn btn-primary" disabled=${busy}>${busy ? '...' : 'حفظ'}</button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+function FactoryDetail({ data, onBack }) {
+  const [tab, setTab] = useState('overview');
+  const [showInspectionForm, setShowInspectionForm] = useState(false);
+  const [showFindingForm, setShowFindingForm] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [detail, setDetail] = useState(data);
+
+  useEffect(() => {
+    api('/factories/' + data.factory.id).then(setDetail).catch(console.error);
+  }, [refresh]);
+
+  const f = detail.factory;
+
+  return html`
+    <div>
+      <button class="btn btn-ghost" onClick=${onBack} style="margin-bottom:12px">← رجوع</button>
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:12px">
+          <div>
+            <h1 style="margin-bottom:4px">${f.name_ar}</h1>
+            ${f.name_en && html`<p class="subtitle" style="margin:0">${f.name_en}</p>`}
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onClick=${() => setShowInspectionForm(true)}>+ تفتيش</button>
+            <button class="btn btn-primary" onClick=${() => setShowFindingForm(true)}>+ ملاحظة</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1)">
+          <div><div class="stat-label">المحافظة</div><div>${f.governorate || '—'}</div></div>
+          <div><div class="stat-label">رقم الترخيص</div><div>${f.license_number || '—'}</div></div>
+          <div><div class="stat-label">انتهاء الترخيص</div><div>${f.license_expiry_date || '—'}</div></div>
+          <div><div class="stat-label">الهاتف</div><div>${f.phone || '—'}</div></div>
+          <div><div class="stat-label">الحالة</div><div><span class="badge badge-teal">${f.regulatory_status}</span></div></div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        ${['overview', 'inspections', 'findings', 'samples'].map(t => html`
+          <button class=${tab === t ? 'active' : ''} onClick=${() => setTab(t)}>
+            ${{ overview: 'نظرة عامة', inspections: 'التفتيشات', findings: 'الملاحظات', samples: 'العينات' }[t]}
+          </button>
+        `)}
+      </div>
+
+      ${tab === 'overview' && html`
+        <div class="grid grid-4">
+          ${[
+            ['تفتيشات', detail.inspections.length],
+            ['ملاحظات', detail.findings.length],
+            ['عينات', detail.samples.length],
+            ['إجراءات', detail.actions.length],
+          ].map(([k, v]) => html`
+            <div class="card">
+              <div class="stat-label">${k}</div>
+              <div class="stat-value">${v}</div>
+            </div>
+          `)}
+        </div>
+      `}
+
+      ${tab === 'inspections' && html`
+        ${detail.inspections.length === 0 ? html`<div class="card empty">لا توجد تفتيشات مسجلة</div>` : html`
+          <div class="card" style="padding:0">
+            <table>
+              <thead><tr><th>التاريخ</th><th>النوع</th><th>المفتش</th><th>النطاق</th></tr></thead>
+              <tbody>
+                ${detail.inspections.map(i => html`
+                  <tr>
+                    <td>${i.visit_date}</td>
+                    <td>${i.inspection_type}</td>
+                    <td>${i.inspector_name || '—'}</td>
+                    <td>${i.scope || '—'}</td>
+                  </tr>
+                `)}
+              </tbody>
+            </table>
+          </div>
+        `}
+      `}
+
+      ${tab === 'findings' && html`
+        ${detail.findings.length === 0 ? html`<div class="card empty">لا توجد ملاحظات</div>` : html`
+          <div class="card" style="padding:0">
+            <table>
+              <thead><tr><th>الكود</th><th>التاريخ</th><th>الوصف</th><th>الخطورة</th><th>الحالة</th></tr></thead>
+              <tbody>
+                ${detail.findings.map(f => html`
+                  <tr>
+                    <td style="font-family:monospace;color:#5eead4;font-size:11px">${f.finding_code}</td>
+                    <td>${f.finding_date}</td>
+                    <td>${f.description}</td>
+                    <td><span class="badge ${f.severity === 'critical' ? 'badge-red' : f.severity === 'major' ? 'badge-amber' : 'badge-gray'}">${f.severity}</span></td>
+                    <td><span class="badge ${f.closure_status === 'closed' ? 'badge-teal' : 'badge-amber'}">${f.closure_status}</span></td>
+                  </tr>
+                `)}
+              </tbody>
+            </table>
+          </div>
+        `}
+      `}
+
+      ${tab === 'samples' && html`
+        ${detail.samples.length === 0 ? html`<div class="card empty">لا توجد عينات</div>` : html`
+          <div class="card" style="padding:0">
+            <table>
+              <thead><tr><th>الكود</th><th>المنتج</th><th>التاريخ</th><th>الحالة</th></tr></thead>
+              <tbody>
+                ${detail.samples.map(s => html`
+                  <tr>
+                    <td style="font-family:monospace;color:#5eead4">${s.sample_code}</td>
+                    <td>${s.product_name}</td>
+                    <td>${s.sampling_date}</td>
+                    <td><span class="badge badge-amber">${s.status}</span></td>
+                  </tr>
+                `)}
+              </tbody>
+            </table>
+          </div>
+        `}
+      `}
+
+      ${showInspectionForm && html`
+        <${QuickForm} title="تفتيش جديد" fields=${[
+          { key: 'visitDate', label: 'تاريخ الزيارة', type: 'date', required: true },
+          { key: 'inspectionType', label: 'نوع التفتيش', type: 'select', options: ['routine', 'follow_up', 'complaint', 'licensing', 'special'] },
+          { key: 'inspectorName', label: 'اسم المفتش', type: 'text' },
+          { key: 'scope', label: 'نطاق التفتيش', type: 'text' },
+        ]} submit=${async (d) => {
+          await api('/inspections', { method: 'POST', body: JSON.stringify({ ...d, factoryId: f.id }) });
+          setShowInspectionForm(false);
+          setRefresh(r => r + 1);
+        }} onClose=${() => setShowInspectionForm(false)} />
+      `}
+
+      ${showFindingForm && html`
+        <${QuickForm} title="ملاحظة جديدة" fields=${[
+          { key: 'description', label: 'الوصف', type: 'textarea', required: true },
+          { key: 'severity', label: 'الخطورة', type: 'select', options: ['critical', 'major', 'minor', 'observation'] },
+          { key: 'category', label: 'التصنيف', type: 'text' },
+          { key: 'regulatoryReference', label: 'المرجع التنظيمي', type: 'text' },
+          { key: 'requiredAction', label: 'الإجراء المطلوب', type: 'text' },
+        ]} submit=${async (d) => {
+          await api('/findings', { method: 'POST', body: JSON.stringify({ ...d, factoryId: f.id }) });
+          setShowFindingForm(false);
+          setRefresh(r => r + 1);
+        }} onClose=${() => setShowFindingForm(false)} />
+      `}
+    </div>
+  `;
+}
+
+function QuickForm({ title, fields, submit, onClose }) {
+  const [d, setD] = useState({});
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await submit(d); }
+    catch (e) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+
+  return html`
+    <div class="modal-bg" onClick=${e => e.target === e.currentTarget && onClose()}>
+      <form class="modal" onSubmit=${save}>
+        <h2>${title}</h2>
+        ${fields.map(f => html`
+          <div class="form-row">
+            <label class="label">${f.label}${f.required ? ' *' : ''}</label>
+            ${f.type === 'select' ? html`
+              <select class="input" value=${d[f.key] || ''} onInput=${e => setD({ ...d, [f.key]: e.target.value })} required=${f.required}>
+                <option value="">— اختر —</option>
+                ${f.options.map(o => html`<option value=${o}>${o}</option>`)}
+              </select>
+            ` : f.type === 'textarea' ? html`
+              <textarea class="input" rows="3" value=${d[f.key] || ''} onInput=${e => setD({ ...d, [f.key]: e.target.value })} required=${f.required}></textarea>
+            ` : html`
+              <input class="input" type=${f.type || 'text'} value=${d[f.key] || ''} onInput=${e => setD({ ...d, [f.key]: e.target.value })} required=${f.required} />
+            `}
+          </div>
+        `)}
+        ${err && html`<div style="background:rgba(239,68,68,0.1);color:#fca5a5;padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:12px">${err}</div>`}
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+          <button type="button" class="btn btn-ghost" onClick=${onClose}>إلغاء</button>
+          <button type="submit" class="btn btn-primary" disabled=${busy}>${busy ? '...' : 'حفظ'}</button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+function Findings() {
+  const [list, setList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    api('/findings').then(r => { setList(r.findings); setLoading(false); }).catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return html`<div class="loading">...</div>`;
+
+  return html`
+    <div>
+      <h1>الملاحظات</h1>
+      <p class="subtitle">جميع الملاحظات التنظيمية عبر المصانع</p>
+      ${list.length === 0 ? html`<div class="card empty">لا توجد ملاحظات</div>` : html`
+        <div class="card" style="padding:0">
+          <table>
+            <thead><tr><th>الكود</th><th>المصنع</th><th>التاريخ</th><th>الوصف</th><th>الخطورة</th><th>الحالة</th></tr></thead>
+            <tbody>
+              ${list.map(f => html`
+                <tr onClick=${() => setSelected(f)} style="cursor:pointer">
+                  <td style="font-family:monospace;color:#5eead4;font-size:11px">${f.finding_code}</td>
+                  <td>${f.factory_name}</td>
+                  <td>${f.finding_date}</td>
+                  <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.description}</td>
+                  <td><span class="badge ${f.severity === 'critical' ? 'badge-red' : f.severity === 'major' ? 'badge-amber' : 'badge-gray'}">${f.severity}</span></td>
+                  <td><span class="badge ${f.closure_status === 'closed' ? 'badge-teal' : 'badge-amber'}">${f.closure_status}</span></td>
+                </tr>
+              `)}
+            </tbody>
+          </table>
+        </div>
+      `}
+      ${selected && html`<${FindingDetail} finding=${selected} onClose=${() => setSelected(null)} />`}
+    </div>
+  `;
+}
+
+function FindingDetail({ finding, onClose }) {
+  const [capa, setCapa] = useState(null);
+  const [form, setForm] = useState({});
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api('/capa/' + finding.id).then(r => {
+      setCapa(r.capa);
+      setForm(r.capa || {});
+    }).catch(console.error);
+  }, [finding.id]);
+
+  const saveCapa = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const r = await api('/capa/' + finding.id, { method: 'PUT', body: JSON.stringify(form) });
+      setCapa(r.capa);
+      setMsg('تم الحفظ');
+    } catch (e) { setMsg(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const verify = async () => {
+    if (!form.verificationMethod || !form.verificationResult) {
+      setMsg('طريقة التحقق والنتيجة مطلوبتان');
+      return;
+    }
+    setBusy(true); setMsg('');
+    try {
+      const r = await api('/capa/' + finding.id + '/verify', { method: 'POST', body: JSON.stringify(form) });
+      setCapa(r.capa);
+      setMsg('تم التحقق — CAPA جاهزة للإغلاق');
+    } catch (e) { setMsg(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const closeFinding = async () => {
+    setBusy(true); setMsg('');
+    try {
+      await api('/findings/' + finding.id + '/close', { method: 'POST', body: JSON.stringify({}) });
+      setMsg('تم إغلاق الملاحظة');
+      setTimeout(onClose, 1500);
+    } catch (e) { setMsg(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const f = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  return html`
+    <div class="modal-bg" onClick=${e => e.target === e.currentTarget && onClose()}>
+      <div class="modal" style="max-width:600px">
+        <h2>${finding.finding_code}</h2>
+        <div style="background:rgba(255,255,255,0.05);padding:12px;border-radius:10px;margin-bottom:16px">
+          <div style="font-weight:500;margin-bottom:6px">${finding.description}</div>
+          <div style="font-size:12px;color:#94a3b8">
+            الخطورة: ${finding.severity} · الحالة: ${finding.closure_status}
+          </div>
+        </div>
+
+        <h3 style="font-size:14px;margin-bottom:12px;color:white">CAPA</h3>
+        <div class="form-row">
+          <label class="label">السبب الجذري</label>
+          <textarea class="input" rows="2" value=${form.root_cause || ''} onInput=${f('root_cause')}></textarea>
+        </div>
+        <div class="form-row">
+          <label class="label">الإجراء التصحيحي</label>
+          <textarea class="input" rows="2" value=${form.corrective_action || ''} onInput=${f('corrective_action')}></textarea>
+        </div>
+        <div class="form-row">
+          <label class="label">الإجراء الوقائي</label>
+          <textarea class="input" rows="2" value=${form.preventive_action || ''} onInput=${f('preventive_action')}></textarea>
+        </div>
+        <div class="form-row">
+          <label class="label">الطرف المسؤول</label>
+          <input class="input" value=${form.responsible_party || ''} onInput=${f('responsible_party')} />
+        </div>
+        <div class="form-row">
+          <label class="label">تاريخ الاستحقاق</label>
+          <input class="input" type="date" value=${form.target_completion_date || ''} onInput=${f('target_completion_date')} />
+        </div>
+
+        <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:16px;margin-top:16px">
+          <h3 style="font-size:14px;margin-bottom:12px;color:white">التحقق</h3>
+          <div class="form-row">
+            <label class="label">طريقة التحقق</label>
+            <input class="input" value=${form.verification_method || ''} onInput=${f('verification_method')} />
+          </div>
+          <div class="form-row">
+            <label class="label">نتيجة التحقق</label>
+            <textarea class="input" rows="2" value=${form.verification_result || ''} onInput=${f('verification_result')}></textarea>
+          </div>
+        </div>
+
+        ${msg && html`<div style="background:rgba(20,184,166,0.15);color:#99f6e4;padding:8px 12px;border-radius:8px;font-size:12px;margin-top:12px">${msg}</div>`}
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">
+          <button class="btn btn-ghost" onClick=${onClose}>إغلاق</button>
+          <button class="btn btn-ghost" onClick=${saveCapa} disabled=${busy}>حفظ CAPA</button>
+          <button class="btn btn-primary" onClick=${verify} disabled=${busy}>تحقق</button>
+          ${finding.closure_status === 'open' && capa?.current_status === 'verified' && html`
+            <button class="btn btn-primary" onClick=${closeFinding} disabled=${busy}>إغلاق الملاحظة</button>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function Assistant({ factories }) {
+  const [msgs, setMsgs] = useState([]);
+  const [q, setQ] = useState('');
+  const [factoryId, setFactoryId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight;
+  }, [msgs]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    if (!q.trim() || busy) return;
+    const question = q.trim();
+    setMsgs(m => [...m, { role: 'user', text: question }]);
+    setQ(''); setBusy(true);
+    try {
+      const r = await api('/assistant/ask', {
+        method: 'POST',
+        body: JSON.stringify({ question, factoryId: factoryId || null })
+      });
+      setMsgs(m => [...m, { role: 'ai', text: r.answer }]);
+    } catch (e) {
+      setMsgs(m => [...m, { role: 'ai', text: 'خطأ: ' + e.message }]);
+    } finally { setBusy(false); }
+  };
+
+  return html`
+    <div>
+      <h1>المساعد التنظيمي</h1>
+      <p class="subtitle">إجابات من بياناتك الفعلية فقط</p>
+
+      <div class="card" style="margin-bottom:12px">
+        <label class="label">اختر المصنع (اختياري — لتضييق السياق)</label>
+        <select class="input" value=${factoryId} onInput=${e => setFactoryId(e.target.value)}>
+          <option value="">كل المصانع</option>
+          ${factories.map(f => html`<option value=${f.id}>${f.name_ar}</option>`)}
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="chat-box" ref=${boxRef}>
+          ${msgs.length === 0 && html`
+            <div class="empty">
+              اسأل مثلاً: "ما تاريخ التفتيش لمصنع معين؟" أو "ما الملاحظات المفتوحة؟"
+            </div>
+          `}
+          ${msgs.map(m => html`
+            <div class="chat-msg ${m.role === 'user' ? 'chat-user' : 'chat-ai'}">${m.text}</div>
+          `)}
+          ${busy && html`<div class="chat-msg chat-ai" style="color:#64748b">جارٍ التحليل...</div>`}
+        </div>
+        <form onSubmit=${send} style="display:flex;gap:8px">
+          <input class="input" placeholder="اكتب سؤالك..." value=${q} onInput=${e => setQ(e.target.value)} />
+          <button class="btn btn-primary" disabled=${busy}>إرسال</button>
+        </form>
+      </div>
+    </div>
+  `;
+}
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState('dashboard');
+  const [factories, setFactories] = useState([]);
+
+  useEffect(() => {
+    api('/auth/me').then(r => setUser(r.user)).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (user) api('/factories').then(r => setFactories(r.factories)).catch(() => {});
+  }, [user, page]);
+
+  if (loading) return html`<div class="loading" style="min-height:100vh;display:grid;place-items:center">...</div>`;
+  if (!user) return html`<${Login} onLogin=${setUser} />`;
+
+  const logout = async () => {
+    await api('/auth/logout', { method: 'POST' });
+    setUser(null);
+    location.hash = '#/login';
+  };
+
+  const nav = [
+    { key: 'dashboard', label: 'لوحة التحكم', en: 'Dashboard' },
+    { key: 'factories', label: 'المصانع', en: 'Factories' },
+    { key: 'findings', label: 'الملاحظات', en: 'Findings' },
+    { key: 'assistant', label: 'المساعد الذكي', en: 'AI Assistant' },
+  ];
+
+  return html`
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="logo">S</div>
+          <div>
+            <div style="font-weight:600;font-size:13px;color:white">Smart Inspection</div>
+            <div style="font-size:10px;color:#14b8a6">AI Regulatory Platform</div>
+          </div>
+        </div>
+        <nav>
+          ${nav.map(n => html`
+            <button class=${page === n.key ? 'active' : ''} onClick=${() => setPage(n.key)}>
+              <span>${n.label}</span>
+              <span class="nav-en">${n.en}</span>
+            </button>
+          `)}
+        </nav>
+        <div class="sidebar-footer">
+          <div class="user-name">${user.fullName}</div>
+          <button class="btn btn-ghost" style="width:100%;font-size:12px" onClick=${logout}>تسجيل الخروج</button>
+        </div>
+      </aside>
+      <main>
+        ${page === 'dashboard' && html`<${Dashboard} />`}
+        ${page === 'factories' && html`<${Factories} />`}
+        ${page === 'findings' && html`<${Findings} />`}
+        ${page === 'assistant' && html`<${Assistant} factories=${factories} />`}
+      </main>
+    </div>
+  `;
+}
+
+render(html`<${App} />`, document.getElementById('app'));
+</script>
+</body>
+</html>
